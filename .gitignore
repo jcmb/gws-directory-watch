@@ -1,0 +1,32 @@
+# Secrets and local state
+secrets/*
+!secrets/README.md
+*.json
+!**/package*.json
+data/*
+!data/.gitkeep
+*.db
+config.yaml
+config.local.yaml
+*.egg-info/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

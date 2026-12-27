@@ -1,0 +1,61 @@
+"""Diff engine tests."""
+
+from gws_directory_watch.config import DetectConfig
+from gws_directory_watch.diff import diff_users
+from gws_directory_watch.models import ChangeKind, DirectoryUser
+
+
+def _user(
+    user_id: str,
+    email: str,
+    *,
+    title: str = "",
+    name: str = "",
+) -> DirectoryUser:
+    return DirectoryUser(
+        id=user_id,
+        primary_email=email,
+        full_name=name or email.split("@")[0],
+        org_unit="/",
+        suspended=False,
+        title=title,
+    )
+
+
+def test_detects_adds_and_removes():
+    previous = {
+        "1": _user("1", "a@example.com"),
+        "2": _user("2", "b@example.com"),
+    }
+    current = {
+        "2": _user("2", "b@example.com"),
+        "3": _user("3", "c@example.com"),
+    }
+    result = diff_users(previous, current, DetectConfig())
+    assert [c.user.id for c in result.added] == ["3"]
+    assert [c.user.id for c in result.removed] == ["1"]
+    assert result.title_changed == []
+
+
+def test_email_rename_same_id_is_not_add_remove():
+    previous = {"1": _user("1", "old@example.com")}
+    current = {"1": _user("1", "new@example.com")}
+    result = diff_users(previous, current, DetectConfig())
+    assert not result.has_changes
+
+
+def test_title_change_off_by_default():
+    previous = {"1": _user("1", "a@example.com", title="Engineer")}
+    current = {"1": _user("1", "a@example.com", title="Senior Engineer")}
+    result = diff_users(previous, current, DetectConfig(title_changes=False))
+    assert result.title_changed == []
+
+
+def test_title_change_when_enabled():
+    previous = {"1": _user("1", "a@example.com", title="Engineer")}
+    current = {"1": _user("1", "a@example.com", title="Senior Engineer")}
+    result = diff_users(previous, current, DetectConfig(title_changes=True))
+    assert len(result.title_changed) == 1
+    assert result.title_changed[0].kind == ChangeKind.TITLE_CHANGED
+    assert result.title_changed[0].previous is not None
+    assert result.title_changed[0].previous.title == "Engineer"

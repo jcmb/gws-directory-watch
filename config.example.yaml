@@ -1,0 +1,51 @@
+# Copy to config.yaml and fill in real values. Do not commit secrets.
+
+# people (default) | ldap
+directory_backend: people
+
+# --- People API + OAuth (directory.readonly) ---
+# Sign in with any Workspace user that can see the org directory.
+# Digests are sent via SMTP, so this OAuth account does not need to send mail.
+people:
+  client_secrets_file: ./secrets/client_secret.json
+  token_file: ./secrets/token.json
+  page_size: 1000
+  sources:
+    - DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE
+    - DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT
+
+# --- LDAP (optional alternative) ---
+# directory_backend: ldap
+# ldap:
+#   host: ldap.example.com
+#   port: 636
+#   use_ssl: true
+#   bind_dn: "uid=directory-reader,ou=people,dc=example,dc=com"
+#   base_dn: "ou=people,dc=example,dc=com"
+
+# Digest delivery via SMTP (not Gmail API)
+mail_from: noreply@example.com
+smtp:
+  host: smtp.trimble.com
+  port: 587
+  use_tls: true
+  # username: smtp-user
+  # password: ""           # or set env SMTP_PASSWORD
+
+recipients:
+  - you@example.com
+
+detect:
+  adds: true
+  removes: true
+  title_changes: false
+
+reporters:
+  email:
+    enabled: true
+    only_on_changes: true
+  chat:
+    enabled: false
+    webhook_url: ""
+
+sqlite_path: ./data/snapshot.db

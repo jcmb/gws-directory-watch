@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gws-directory-watch"
+version = "0.5.3"
+description = "Watch corporate directory (People API or LDAP) for adds/removes; email digests via SMTP"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "GWS Directory Watch" }]
+dependencies = [
+  "google-api-python-client>=2.120.0",
+  "google-auth>=2.28.0",
+  "google-auth-oauthlib>=1.2.0",
+  "ldap3>=2.9.1",
+  "PyYAML>=6.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[project.scripts]
+gws-directory-watch = "gws_directory_watch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gws_directory_watch = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

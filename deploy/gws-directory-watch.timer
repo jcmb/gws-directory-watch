@@ -1,0 +1,14 @@
+[Unit]
+Description=Run GWS directory watch once per day
+Documentation=file:///opt/gws-directory-watch/README.md
+Requires=gws-directory-watch.service
+
+[Timer]
+# Local timezone; change hour if needed
+OnCalendar=*-*-* 07:00:00
+Persistent=true
+RandomizedDelaySec=5m
+Unit=gws-directory-watch.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,27 @@
+[Unit]
+Description=GWS directory watch (snapshot + change digest)
+Documentation=file:///opt/gws-directory-watch/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gwsdirwatch
+Group=gwsdirwatch
+WorkingDirectory=/opt/gws-directory-watch
+Environment=PYTHONUNBUFFERED=1
+# Optional: SMTP_PASSWORD / other secrets via drop-in or EnvironmentFile=
+# EnvironmentFile=-/etc/gws-directory-watch.env
+ExecStart=/opt/gws-directory-watch/.venv/bin/gws-directory-watch run --config /opt/gws-directory-watch/config.yaml
+Nice=10
+TimeoutStartSec=30m
+
+# Harden a bit for a oneshot batch job
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/gws-directory-watch/data /opt/gws-directory-watch/secrets
+
+[Install]
+WantedBy=multi-user.target
