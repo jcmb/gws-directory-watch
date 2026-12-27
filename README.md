@@ -53,7 +53,18 @@ Manager comes from People API `relations` (`type=manager`) — the same reportin
 
 ## Deploy with systemd (daily)
 
-On a Linux host with systemd, install under `/opt/gws-directory-watch` and enable a daily timer (07:00 local, with a short random delay):
+On a Linux host with systemd, install under `/opt/gws-directory-watch` and enable a daily timer (07:00 local, with a short random delay).
+
+**Prerequisite (Debian/Ubuntu):** venv support must be installed first:
+
+```bash
+sudo apt update
+sudo apt install -y python3-venv
+# If apt names a versioned package (e.g. python3.14-venv), install that too:
+# sudo apt install -y python3.14-venv
+```
+
+Then:
 
 ```bash
 sudo ./deploy/install-systemd.sh

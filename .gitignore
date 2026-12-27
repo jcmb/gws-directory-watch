@@ -30,3 +30,7 @@ htmlcov/
 .idea/
 .vscode/
 *.swp
+
+# Editor backups
+*~
+*.yaml~

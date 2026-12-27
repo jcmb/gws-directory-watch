@@ -8,14 +8,36 @@ APP_GROUP="${APP_GROUP:-$APP_USER}"
 INSTALL_ROOT="${INSTALL_ROOT:-/opt/gws-directory-watch}"
 SRC_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UNIT_DIR="${UNIT_DIR:-/etc/systemd/system}"
+PYTHON="${PYTHON:-python3}"
 
 if [[ "$(id -u)" -ne 0 ]]; then
   echo "error: run as root (sudo $0)" >&2
   exit 1
 fi
 
+if ! command -v "${PYTHON}" >/dev/null 2>&1; then
+  echo "error: ${PYTHON} not found" >&2
+  exit 1
+fi
+
+# Fail early if ensurepip/venv support is missing (common on minimal Debian/Ubuntu).
+_venv_probe="$(mktemp -d /tmp/gws-venv-probe.XXXXXX)"
+cleanup_probe() { rm -rf "${_venv_probe}"; }
+trap cleanup_probe EXIT
+if ! "${PYTHON}" -m venv "${_venv_probe}/v" >/dev/null 2>&1; then
+  pyver="$("${PYTHON}" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+  echo "error: ${PYTHON} cannot create a virtualenv (ensurepip/venv missing)." >&2
+  echo "On Debian/Ubuntu install:" >&2
+  echo "  sudo apt update && sudo apt install -y python3-venv python${pyver}-venv" >&2
+  echo "Then re-run: sudo $0" >&2
+  exit 1
+fi
+cleanup_probe
+trap - EXIT
+
 echo "Installing from ${SRC_ROOT} -> ${INSTALL_ROOT}"
 echo "Service user: ${APP_USER}"
+echo "Python: $(${PYTHON} --version 2>&1)"
 
 if ! id -u "${APP_USER}" >/dev/null 2>&1; then
   useradd --system --home "${INSTALL_ROOT}" --shell /usr/sbin/nologin "${APP_USER}"
@@ -37,7 +59,9 @@ if [[ ! -f "${INSTALL_ROOT}/config.yaml" && -f "${INSTALL_ROOT}/config.example.y
   echo "Created ${INSTALL_ROOT}/config.yaml from example — edit before enabling the timer."
 fi
 
-python3 -m venv "${INSTALL_ROOT}/.venv"
+# Replace any broken partial venv from a previous failed install.
+rm -rf "${INSTALL_ROOT}/.venv"
+"${PYTHON}" -m venv "${INSTALL_ROOT}/.venv"
 "${INSTALL_ROOT}/.venv/bin/pip" install --upgrade pip
 "${INSTALL_ROOT}/.venv/bin/pip" install "${INSTALL_ROOT}"
 
