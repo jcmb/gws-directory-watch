@@ -104,6 +104,7 @@ def _entry_to_user(
     full_name = _attr_first(attrs, mapping.full_name)
     org_unit = _attr_first(attrs, mapping.org_unit)
     title = _attr_first(attrs, mapping.title)
+    manager = _attr_first(attrs, mapping.manager) if mapping.manager else ""
     suspended = False
     if mapping.suspended:
         suspended = _truthy(_attr_first(attrs, mapping.suspended))
@@ -115,11 +116,14 @@ def _entry_to_user(
         org_unit=org_unit,
         suspended=suspended,
         title=title,
+        manager=manager,
     )
 
 
 def _attributes_to_request(mapping: LdapAttributes) -> list[str]:
     names = [mapping.id, mapping.email, mapping.full_name, mapping.org_unit, mapping.title]
+    if mapping.manager:
+        names.append(mapping.manager)
     if mapping.suspended:
         names.append(mapping.suspended)
     seen: set[str] = set()

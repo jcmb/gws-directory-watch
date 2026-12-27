@@ -13,10 +13,11 @@ def diff_users(
     current: Mapping[str, DirectoryUser],
     detect: DetectConfig,
 ) -> DiffResult:
-    """Diff by Directory API user id. Title changes only when detect.title_changes."""
+    """Diff by stable user id."""
     added: list[UserChange] = []
     removed: list[UserChange] = []
     title_changed: list[UserChange] = []
+    manager_changed: list[UserChange] = []
 
     if detect.adds:
         for user_id, user in current.items():
@@ -42,7 +43,27 @@ def diff_users(
                     )
                 )
 
+    if detect.manager_changes:
+        for user_id, user in current.items():
+            old = previous.get(user_id)
+            if old is None:
+                continue
+            if (old.manager or "") != (user.manager or ""):
+                manager_changed.append(
+                    UserChange(
+                        kind=ChangeKind.MANAGER_CHANGED,
+                        user=user,
+                        previous=old,
+                    )
+                )
+
     added.sort(key=lambda c: c.user.primary_email.lower())
     removed.sort(key=lambda c: c.user.primary_email.lower())
     title_changed.sort(key=lambda c: c.user.primary_email.lower())
-    return DiffResult(added=added, removed=removed, title_changed=title_changed)
+    manager_changed.sort(key=lambda c: c.user.primary_email.lower())
+    return DiffResult(
+        added=added,
+        removed=removed,
+        title_changed=title_changed,
+        manager_changed=manager_changed,
+    )

@@ -15,3 +15,13 @@ def test_config_before_subcommand():
     args = parser.parse_args(["--config", "my.yaml", "run", "--dry-run"])
     assert args.config == "my.yaml"
     assert args.dry_run is True
+
+
+def test_test_smtp_args():
+    parser = build_parser()
+    args = parser.parse_args(
+        ["test-smtp", "--config", "cfg.yaml", "--to", "a@x.com", "--to", "b@x.com", "--dry-run"]
+    )
+    assert args.config == "cfg.yaml"
+    assert args.to == ["a@x.com", "b@x.com"]
+    assert args.dry_run is True

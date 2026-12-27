@@ -27,8 +27,11 @@ people:
 mail_from: noreply@example.com
 smtp:
   host: smtp.trimble.com
-  port: 587
-  use_tls: true
+  port: 25
+  use_tls: false           # plain SMTP by default
+  use_ssl: false
+  # use_tls: true          # STARTTLS (often port 587)
+  # use_ssl: true          # implicit TLS (often port 465)
   # username: smtp-user
   # password: ""           # or set env SMTP_PASSWORD
 
@@ -38,7 +41,8 @@ recipients:
 detect:
   adds: true
   removes: true
-  title_changes: false
+  title_changes: true
+  manager_changes: true
 
 reporters:
   email:

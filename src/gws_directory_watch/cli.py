@@ -11,6 +11,7 @@ from gws_directory_watch.config import load_config
 from gws_directory_watch.diff import diff_users
 from gws_directory_watch.directory import fetch_users
 from gws_directory_watch.ldap_directory import check_ldap
+from gws_directory_watch.mail import send_email
 from gws_directory_watch.models import DiffResult
 from gws_directory_watch.report.chat_webhook import ChatWebhookReporter
 from gws_directory_watch.report.email_digest import EmailDigestReporter
@@ -68,6 +69,74 @@ def _cmd_check_ldap(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _cmd_test_smtp(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    if cfg.smtp is None:
+        print(
+            "error: config.smtp is required for test-smtp "
+            "(add an smtp: section even if reporters.email.enabled is false)",
+            file=sys.stderr,
+        )
+        return 1
+    if not cfg.mail_from:
+        print("error: config.mail_from is required for test-smtp", file=sys.stderr)
+        return 1
+
+    recipients = list(args.to) if args.to else list(cfg.recipients)
+    if not recipients:
+        print("error: no recipients (config.recipients or --to)", file=sys.stderr)
+        return 1
+
+    mode = "plain"
+    if cfg.smtp.use_ssl:
+        mode = "ssl"
+    elif cfg.smtp.use_tls:
+        mode = "starttls"
+
+    subject = args.subject or "[GWS Directory] SMTP test"
+    text_body = (
+        "This is a test message from gws-directory-watch test-smtp.\n"
+        f"Host: {cfg.smtp.host}:{cfg.smtp.port} ({mode})\n"
+        f"From: {cfg.mail_from}\n"
+        f"To: {', '.join(recipients)}\n"
+    )
+    html_body = (
+        "<html><body>"
+        "<p>This is a test message from <code>gws-directory-watch test-smtp</code>.</p>"
+        f"<p>Host: {cfg.smtp.host}:{cfg.smtp.port} ({mode})<br/>"
+        f"From: {cfg.mail_from}<br/>"
+        f"To: {', '.join(recipients)}</p>"
+        "</body></html>"
+    )
+
+    if args.dry_run:
+        print(
+            f"[dry-run] would SMTP {cfg.smtp.host}:{cfg.smtp.port} ({mode}) "
+            f"from {cfg.mail_from} to {recipients}: {subject}"
+        )
+        print(text_body)
+        return 0
+
+    try:
+        send_email(
+            smtp=cfg.smtp,
+            sender=cfg.mail_from,
+            recipients=recipients,
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"error: SMTP test failed: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"SMTP test sent via {cfg.smtp.host}:{cfg.smtp.port} ({mode}) "
+        f"from {cfg.mail_from} to {', '.join(recipients)}"
+    )
+    return 0
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     db_path = cfg.resolve_path(cfg.sqlite_path)
@@ -81,7 +150,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
             result = diff_users(previous, current, cfg.detect)
             # First run only snapshots; do not treat the full directory as "added".
             report_result = (
-                DiffResult(added=[], removed=[], title_changed=[])
+                DiffResult(
+                    added=[],
+                    removed=[],
+                    title_changed=[],
+                    manager_changed=[],
+                )
                 if is_baseline
                 else result
             )
@@ -97,7 +171,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
                         f"[dry-run] backend={cfg.directory_backend} "
                         f"fetched {len(current)} users; "
                         f"added={len(result.added)} removed={len(result.removed)} "
-                        f"title_changed={len(result.title_changed)}"
+                        f"title_changed={len(result.title_changed)} "
+                        f"manager_changed={len(result.manager_changed)}"
                     )
             else:
                 store.replace_users(current)
@@ -134,6 +209,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 added_count=0 if is_baseline else len(result.added),
                 removed_count=0 if is_baseline else len(result.removed),
                 title_changed_count=0 if is_baseline else len(result.title_changed),
+                manager_changed_count=(
+                    0 if is_baseline else len(result.manager_changed)
+                ),
                 status=status,
             )
 
@@ -145,7 +223,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
             else:
                 print(
                     f"Done: users={len(current)} added={len(result.added)} "
-                    f"removed={len(result.removed)} title_changed={len(result.title_changed)}"
+                    f"removed={len(result.removed)} "
+                    f"title_changed={len(result.title_changed)} "
+                    f"manager_changed={len(result.manager_changed)}"
                 )
                 if not result.has_changes:
                     print("No directory membership changes.")
@@ -157,6 +237,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 added_count=0,
                 removed_count=0,
                 title_changed_count=0,
+                manager_changed_count=0,
                 status="error",
                 error=str(exc),
             )
@@ -213,6 +294,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="Bind to LDAP and verify search works (directory_backend: ldap)",
     )
     check_p.set_defaults(func=_cmd_check_ldap)
+
+    smtp_p = sub.add_parser(
+        "test-smtp",
+        parents=[common],
+        help="Send a test email using configured SMTP settings",
+    )
+    smtp_p.add_argument(
+        "--to",
+        action="append",
+        default=[],
+        metavar="EMAIL",
+        help="Override recipient (repeatable); default: config.recipients",
+    )
+    smtp_p.add_argument(
+        "--subject",
+        default=None,
+        help='Subject line (default: "[GWS Directory] SMTP test")',
+    )
+    smtp_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print what would be sent without connecting to SMTP",
+    )
+    smtp_p.set_defaults(func=_cmd_test_smtp)
 
     init_p = sub.add_parser(
         "init-db",

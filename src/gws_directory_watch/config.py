@@ -15,7 +15,8 @@ DirectoryBackend = Literal["people", "ldap"]
 class DetectConfig:
     adds: bool = True
     removes: bool = True
-    title_changes: bool = False
+    title_changes: bool = True
+    manager_changes: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,8 +40,8 @@ class ReportersConfig:
 @dataclass(frozen=True, slots=True)
 class SmtpConfig:
     host: str
-    port: int = 587
-    use_tls: bool = True
+    port: int = 25
+    use_tls: bool = False
     use_ssl: bool = False
     username: str | None = None
     password: str | None = None
@@ -63,6 +64,7 @@ class LdapAttributes:
     full_name: str = "cn"
     org_unit: str = "ou"
     title: str = "title"
+    manager: str | None = "manager"
     suspended: str | None = None
 
 
@@ -138,13 +140,13 @@ def _load_smtp(raw: dict[str, Any] | None) -> SmtpConfig | None:
             "config.smtp.host is still a placeholder; set a real SMTP hostname "
             f"(default: {DEFAULT_SMTP_HOST}) or set reporters.email.enabled: false"
         )
-    port = int(raw.get("port") or 587)
+    port = int(raw.get("port") or 25)
     username = raw.get("username")
     password = raw.get("password")
     return SmtpConfig(
         host=host,
         port=port,
-        use_tls=bool(raw.get("use_tls", True)),
+        use_tls=bool(raw.get("use_tls", False)),
         use_ssl=bool(raw.get("use_ssl", False)),
         username=str(username).strip() if username else None,
         password=str(password) if password not in (None, "") else None,
@@ -175,12 +177,14 @@ def _load_people(raw: dict[str, Any] | None) -> PeopleConfig:
 def _load_ldap_attributes(raw: dict[str, Any] | None) -> LdapAttributes:
     raw = raw or {}
     suspended = raw.get("suspended")
+    manager = raw.get("manager", "manager")
     return LdapAttributes(
         id=str(raw.get("id") or "entryUUID"),
         email=str(raw.get("email") or "mail"),
         full_name=str(raw.get("full_name") or "cn"),
         org_unit=str(raw.get("org_unit") or "ou"),
         title=str(raw.get("title") or "title"),
+        manager=str(manager).strip() if manager else None,
         suspended=str(suspended).strip() if suspended else None,
     )
 
@@ -249,7 +253,8 @@ def load_config(path: Path | str) -> AppConfig:
     detect = DetectConfig(
         adds=bool(detect_raw.get("adds", True)),
         removes=bool(detect_raw.get("removes", True)),
-        title_changes=bool(detect_raw.get("title_changes", False)),
+        title_changes=bool(detect_raw.get("title_changes", True)),
+        manager_changes=bool(detect_raw.get("manager_changes", True)),
     )
     email_enabled = bool(email_raw.get("enabled", True))
     reporters = ReportersConfig(

@@ -10,7 +10,7 @@ from gws_directory_watch.auth import OAUTH_SCOPES, get_oauth_credentials
 from gws_directory_watch.config import AppConfig
 from gws_directory_watch.models import DirectoryUser
 
-READ_MASK = "metadata,names,emailAddresses,organizations"
+READ_MASK = "metadata,names,emailAddresses,organizations,relations"
 
 
 def _primary_or_first(items: list[dict[str, Any]] | None) -> dict[str, Any] | None:
@@ -20,6 +20,18 @@ def _primary_or_first(items: list[dict[str, Any]] | None) -> dict[str, Any] | No
         if item.get("metadata", {}).get("primary"):
             return item
     return items[0]
+
+
+def _manager_from_relations(relations: list[dict[str, Any]] | None) -> str:
+    """Extract manager display name/email from People relations (org-chart link)."""
+    if not relations:
+        return ""
+    for rel in relations:
+        rel_type = str(rel.get("type") or "").strip().lower()
+        formatted = str(rel.get("formattedType") or "").strip().lower()
+        if rel_type == "manager" or formatted == "manager":
+            return str(rel.get("person") or "").strip()
+    return ""
 
 
 def _person_to_user(person: dict[str, Any]) -> DirectoryUser | None:
@@ -46,6 +58,7 @@ def _person_to_user(person: dict[str, Any]) -> DirectoryUser | None:
         or (org_item or {}).get("name")
         or ""
     ).strip()
+    manager = _manager_from_relations(person.get("relations"))
 
     return DirectoryUser(
         id=resource_name,
@@ -54,6 +67,7 @@ def _person_to_user(person: dict[str, Any]) -> DirectoryUser | None:
         org_unit=org_unit,
         suspended=False,
         title=title,
+        manager=manager,
     )
 
 

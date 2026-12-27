@@ -11,6 +11,7 @@ def _user(
     *,
     title: str = "",
     name: str = "",
+    manager: str = "",
 ) -> DirectoryUser:
     return DirectoryUser(
         id=user_id,
@@ -19,12 +20,13 @@ def _user(
         org_unit="/",
         suspended=False,
         title=title,
+        manager=manager,
     )
 
 
 def test_detects_adds_and_removes():
     previous = {
-        "1": _user("1", "a@example.com"),
+        "1": _user("1", "a@example.com", manager="Boss"),
         "2": _user("2", "b@example.com"),
     }
     current = {
@@ -34,7 +36,9 @@ def test_detects_adds_and_removes():
     result = diff_users(previous, current, DetectConfig())
     assert [c.user.id for c in result.added] == ["3"]
     assert [c.user.id for c in result.removed] == ["1"]
+    assert result.removed[0].user.manager == "Boss"
     assert result.title_changed == []
+    assert result.manager_changed == []
 
 
 def test_email_rename_same_id_is_not_add_remove():
@@ -44,7 +48,7 @@ def test_email_rename_same_id_is_not_add_remove():
     assert not result.has_changes
 
 
-def test_title_change_off_by_default():
+def test_title_change_can_be_disabled():
     previous = {"1": _user("1", "a@example.com", title="Engineer")}
     current = {"1": _user("1", "a@example.com", title="Senior Engineer")}
     result = diff_users(previous, current, DetectConfig(title_changes=False))
@@ -59,3 +63,15 @@ def test_title_change_when_enabled():
     assert result.title_changed[0].kind == ChangeKind.TITLE_CHANGED
     assert result.title_changed[0].previous is not None
     assert result.title_changed[0].previous.title == "Engineer"
+
+
+def test_manager_change_reports_old_and_new():
+    previous = {"1": _user("1", "a@example.com", manager="Old Boss")}
+    current = {"1": _user("1", "a@example.com", manager="New Boss")}
+    result = diff_users(previous, current, DetectConfig())
+    assert len(result.manager_changed) == 1
+    change = result.manager_changed[0]
+    assert change.kind == ChangeKind.MANAGER_CHANGED
+    assert change.previous is not None
+    assert change.previous.manager == "Old Boss"
+    assert change.user.manager == "New Boss"

@@ -13,7 +13,7 @@ CLI that snapshots a corporate directory, detects **user adds and removes**, and
 
 - Python 3.11+
 - For **people**: People API enabled on the GCP project; Desktop OAuth client; Workspace user for login
-- SMTP relay for digests (default host: `smtp.trimble.com`)
+- SMTP relay for digests (default: `smtp.trimble.com:25`, unencrypted)
 
 ## Install (local)
 
@@ -40,12 +40,16 @@ gws-directory-watch login --config config.yaml
 
 ```bash
 gws-directory-watch login --config config.yaml
+gws-directory-watch test-smtp --config config.yaml
+gws-directory-watch test-smtp --config config.yaml --to you@example.com --dry-run
 gws-directory-watch run --config config.yaml --dry-run
 gws-directory-watch run --config config.yaml
 gws-directory-watch version
 ```
 
-First successful `run` baselines the directory (no digest). Later runs email only on membership changes (unless `reporters.email.only_on_changes` is false).
+First successful `run` baselines the directory (no digest). Later runs email on adds, removes, title changes, and manager changes (unless `reporters.email.only_on_changes` is false).
+
+Manager comes from People API `relations` (`type=manager`) — the same reporting link Cloud Search uses for org chart. Digests show **old → new** manager on changes, and include the last-known manager when someone is **removed** (for future communication-matrix updates).
 
 ## Deploy with systemd (daily)
 

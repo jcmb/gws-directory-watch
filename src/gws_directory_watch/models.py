@@ -9,7 +9,8 @@ from enum import Enum
 class ChangeKind(str, Enum):
     ADDED = "added"
     REMOVED = "removed"
-    TITLE_CHANGED = "title_changed"  # reserved; not emitted in v1
+    TITLE_CHANGED = "title_changed"
+    MANAGER_CHANGED = "manager_changed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +21,7 @@ class DirectoryUser:
     org_unit: str
     suspended: bool
     title: str
+    manager: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,11 +36,19 @@ class DiffResult:
     added: list[UserChange]
     removed: list[UserChange]
     title_changed: list[UserChange]
+    manager_changed: list[UserChange]
 
     @property
     def has_changes(self) -> bool:
-        return bool(self.added or self.removed or self.title_changed)
+        return bool(
+            self.added or self.removed or self.title_changed or self.manager_changed
+        )
 
     @property
     def total(self) -> int:
-        return len(self.added) + len(self.removed) + len(self.title_changed)
+        return (
+            len(self.added)
+            + len(self.removed)
+            + len(self.title_changed)
+            + len(self.manager_changed)
+        )

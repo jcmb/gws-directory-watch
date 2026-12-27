@@ -16,6 +16,7 @@ def test_person_to_user_maps_fields():
                     "metadata": {"primary": True},
                 }
             ],
+            "relations": [{"type": "manager", "person": "Charles Babbage"}],
         }
     )
     assert user is not None
@@ -24,6 +25,7 @@ def test_person_to_user_maps_fields():
     assert user.full_name == "Ada Lovelace"
     assert user.title == "Engineer"
     assert user.org_unit == "Engineering"
+    assert user.manager == "Charles Babbage"
 
 
 def test_person_without_email_skipped():

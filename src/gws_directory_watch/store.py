@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS users (
     org_unit TEXT NOT NULL DEFAULT '',
     suspended INTEGER NOT NULL DEFAULT 0,
     title TEXT NOT NULL DEFAULT '',
+    manager TEXT NOT NULL DEFAULT '',
     seen_at TEXT NOT NULL
 );
 
@@ -27,6 +28,7 @@ CREATE TABLE IF NOT EXISTS runs (
     added_count INTEGER,
     removed_count INTEGER,
     title_changed_count INTEGER,
+    manager_changed_count INTEGER,
     status TEXT NOT NULL,
     error TEXT
 );
@@ -44,7 +46,27 @@ class SnapshotStore:
         self._conn = sqlite3.connect(self.path)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(SCHEMA)
+        self._migrate()
         self._conn.commit()
+
+    def _migrate(self) -> None:
+        user_cols = {
+            row["name"]
+            for row in self._conn.execute("PRAGMA table_info(users)").fetchall()
+        }
+        if "manager" not in user_cols:
+            self._conn.execute(
+                "ALTER TABLE users ADD COLUMN manager TEXT NOT NULL DEFAULT ''"
+            )
+
+        run_cols = {
+            row["name"]
+            for row in self._conn.execute("PRAGMA table_info(runs)").fetchall()
+        }
+        if "manager_changed_count" not in run_cols:
+            self._conn.execute(
+                "ALTER TABLE runs ADD COLUMN manager_changed_count INTEGER"
+            )
 
     def close(self) -> None:
         self._conn.close()
@@ -57,7 +79,10 @@ class SnapshotStore:
 
     def load_users(self) -> dict[str, DirectoryUser]:
         rows = self._conn.execute(
-            "SELECT id, primary_email, full_name, org_unit, suspended, title FROM users"
+            """
+            SELECT id, primary_email, full_name, org_unit, suspended, title, manager
+            FROM users
+            """
         ).fetchall()
         users: dict[str, DirectoryUser] = {}
         for row in rows:
@@ -68,6 +93,7 @@ class SnapshotStore:
                 org_unit=row["org_unit"] or "",
                 suspended=bool(row["suspended"]),
                 title=row["title"] or "",
+                manager=row["manager"] or "",
             )
         return users
 
@@ -76,8 +102,10 @@ class SnapshotStore:
         self._conn.execute("DELETE FROM users")
         self._conn.executemany(
             """
-            INSERT INTO users (id, primary_email, full_name, org_unit, suspended, title, seen_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO users (
+                id, primary_email, full_name, org_unit, suspended, title, manager, seen_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -87,6 +115,7 @@ class SnapshotStore:
                     u.org_unit,
                     1 if u.suspended else 0,
                     u.title,
+                    u.manager,
                     seen_at,
                 )
                 for u in users.values()
@@ -110,6 +139,7 @@ class SnapshotStore:
         added_count: int,
         removed_count: int,
         title_changed_count: int,
+        manager_changed_count: int = 0,
         status: str = "ok",
         error: str | None = None,
     ) -> None:
@@ -117,7 +147,7 @@ class SnapshotStore:
             """
             UPDATE runs
             SET finished_at = ?, user_count = ?, added_count = ?, removed_count = ?,
-                title_changed_count = ?, status = ?, error = ?
+                title_changed_count = ?, manager_changed_count = ?, status = ?, error = ?
             WHERE id = ?
             """,
             (
@@ -126,6 +156,7 @@ class SnapshotStore:
                 added_count,
                 removed_count,
                 title_changed_count,
+                manager_changed_count,
                 status,
                 error,
                 run_id,

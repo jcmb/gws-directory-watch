@@ -6,7 +6,7 @@ from html import escape
 
 from gws_directory_watch.config import SmtpConfig
 from gws_directory_watch.mail import send_email
-from gws_directory_watch.models import DiffResult, UserChange
+from gws_directory_watch.models import ChangeKind, DiffResult, UserChange
 
 
 def format_subject(diff: DiffResult) -> str:
@@ -17,6 +17,8 @@ def format_subject(diff: DiffResult) -> str:
         parts.append(f"{len(diff.removed)} removed")
     if diff.title_changed:
         parts.append(f"{len(diff.title_changed)} title changed")
+    if diff.manager_changed:
+        parts.append(f"{len(diff.manager_changed)} manager changed")
     if not parts:
         return "[GWS Directory] no changes"
     return "[GWS Directory] " + ", ".join(parts)
@@ -29,12 +31,28 @@ def _format_user_line(change: UserChange) -> str:
         bits.append(user.full_name)
     if user.org_unit:
         bits.append(user.org_unit)
+    if user.title:
+        bits.append(user.title)
     if user.suspended:
         bits.append("suspended")
-    line = " | ".join(bits)
-    if change.previous is not None and change.previous.title != user.title:
-        line += f" | title: {change.previous.title!r} -> {user.title!r}"
-    return line
+
+    if change.kind == ChangeKind.REMOVED:
+        manager = user.manager or "(unknown)"
+        bits.append(f"manager: {manager}")
+    elif change.kind == ChangeKind.ADDED and user.manager:
+        bits.append(f"manager: {user.manager}")
+    elif change.kind == ChangeKind.MANAGER_CHANGED and change.previous is not None:
+        bits.append(
+            f"manager: {change.previous.manager or '(none)'} -> {user.manager or '(none)'}"
+        )
+    elif change.kind == ChangeKind.TITLE_CHANGED and change.previous is not None:
+        bits.append(f"title: {change.previous.title!r} -> {user.title!r}")
+        if user.manager:
+            bits.append(f"manager: {user.manager}")
+    elif user.manager:
+        bits.append(f"manager: {user.manager}")
+
+    return " | ".join(bits)
 
 
 def format_text_body(diff: DiffResult) -> str:
@@ -54,6 +72,10 @@ def format_text_body(diff: DiffResult) -> str:
     if diff.title_changed:
         lines.append(f"Title changed ({len(diff.title_changed)})")
         lines.extend(f"  ~ {_format_user_line(c)}" for c in diff.title_changed)
+        lines.append("")
+    if diff.manager_changed:
+        lines.append(f"Manager changed ({len(diff.manager_changed)})")
+        lines.extend(f"  ~ {_format_user_line(c)}" for c in diff.manager_changed)
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
@@ -77,6 +99,8 @@ def format_html_body(diff: DiffResult) -> str:
             parts.append(_html_section("Removed", diff.removed, "-"))
         if diff.title_changed:
             parts.append(_html_section("Title changed", diff.title_changed, "~"))
+        if diff.manager_changed:
+            parts.append(_html_section("Manager changed", diff.manager_changed, "~"))
     parts.append("</body></html>")
     return "".join(parts)
 
