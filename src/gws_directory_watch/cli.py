@@ -15,6 +15,7 @@ from gws_directory_watch.mail import send_email
 from gws_directory_watch.models import DiffResult
 from gws_directory_watch.report.chat_webhook import ChatWebhookReporter
 from gws_directory_watch.report.email_digest import EmailDigestReporter
+from gws_directory_watch.report.error_email import notify_run_error
 from gws_directory_watch.store import SnapshotStore
 
 
@@ -242,6 +243,13 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 error=str(exc),
             )
             print(f"error: {exc}", file=sys.stderr)
+            try:
+                notify_run_error(cfg, exc, dry_run=args.dry_run)
+            except Exception as mail_exc:  # noqa: BLE001
+                print(
+                    f"warning: failed to send error alert email: {mail_exc}",
+                    file=sys.stderr,
+                )
             return 1
 
 

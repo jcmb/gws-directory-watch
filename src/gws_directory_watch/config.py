@@ -23,6 +23,7 @@ class DetectConfig:
 class EmailReporterConfig:
     enabled: bool = True
     only_on_changes: bool = True
+    on_error: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -257,10 +258,12 @@ def load_config(path: Path | str) -> AppConfig:
         manager_changes=bool(detect_raw.get("manager_changes", True)),
     )
     email_enabled = bool(email_raw.get("enabled", True))
+    email_on_error = bool(email_raw.get("on_error", True))
     reporters = ReportersConfig(
         email=EmailReporterConfig(
             enabled=email_enabled,
             only_on_changes=bool(email_raw.get("only_on_changes", True)),
+            on_error=email_on_error,
         ),
         chat=ChatReporterConfig(
             enabled=bool(chat_raw.get("enabled", False)),
@@ -286,11 +289,15 @@ def load_config(path: Path | str) -> AppConfig:
     else:
         ldap = _load_ldap(raw.get("ldap") if isinstance(raw.get("ldap"), dict) else None)
 
-    if email_enabled:
+    if email_enabled or email_on_error:
         if not mail_from:
-            raise ValueError("config.mail_from is required when email reporting is enabled")
+            raise ValueError(
+                "config.mail_from is required when email reporting or on_error is enabled"
+            )
         if smtp is None:
-            raise ValueError("config.smtp is required when email reporting is enabled")
+            raise ValueError(
+                "config.smtp is required when email reporting or on_error is enabled"
+            )
 
     return AppConfig(
         directory_backend=directory_backend,

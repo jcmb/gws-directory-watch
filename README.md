@@ -49,6 +49,8 @@ gws-directory-watch version
 
 First successful `run` baselines the directory (no digest). Later runs email on adds, removes, title changes, and manager changes (unless `reporters.email.only_on_changes` is false).
 
+If a run fails (expired/missing OAuth secrets, API errors, etc.), an **error alert email** is sent when `reporters.email.on_error` is true (default).
+
 Manager comes from People API `relations` (`type=manager`) — the same reporting link Cloud Search uses for org chart. Digests show **old → new** manager on changes, and include the last-known manager when someone is **removed** (for future communication-matrix updates).
 
 ## Deploy with systemd (daily)

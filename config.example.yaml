@@ -48,6 +48,7 @@ reporters:
   email:
     enabled: true
     only_on_changes: true
+    on_error: true   # email on failed runs (expired token, missing secrets, API errors)
   chat:
     enabled: false
     webhook_url: ""
